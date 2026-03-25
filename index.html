@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>魔法手搖飲 - 打工賺錢版</title>
+    <style>
+        /* --- CSS 彈性滿版設計 (無捲軸) --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #fff9c4, #ffe0b2);
+            color: #5d4037; margin: 0; padding: 10px;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; box-sizing: border-box; overflow: hidden;
+            touch-action: none; user-select: none;
+        }
+
+        #game-container {
+            width: 100%; max-width: 600px; height: 100%;
+            background-color: #fff; border-radius: 20px;
+            padding: 10px; box-sizing: border-box;
+            box-shadow: 0 10px 30px rgba(141, 110, 99, 0.3);
+            display: flex; flex-direction: column; gap: 10px;
+            border: 4px solid #8d6e63; position: relative;
+        }
+
+        /* --- 頂部：下班進度條 --- */
+        #top-bar {
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+            background-color: #fff3e0; border-radius: 10px; padding: 10px;
+            border: 2px solid #ffcc80; flex-shrink: 0;
+        }
+        .progress-header { display: flex; justify-content: space-between; width: 100%; font-weight: bold; font-size: 1.1rem; color: #e65100; }
+        .progress-bg { width: 100%; height: 15px; background-color: #ffe0b2; border-radius: 8px; overflow: hidden; border: 1px solid #ffb74d;}
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #4caf50, #8bc34a); width: 0%; transition: width 0.5s ease-out; }
+
+        /* --- 點餐看板 --- */
+        #order-board {
+            background-color: #fffde7; border: 3px dashed #fbc02d;
+            border-radius: 10px; padding: 10px; display: flex; align-items: center; gap: 15px;
+            flex-shrink: 0; box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+        }
+        #customer-avatar {
+            font-size: 4rem; flex-shrink: 0; transition: transform 0.3s;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.2));
+        }
+        .order-details { flex: 1; text-align: left; }
+        .drink-name { font-size: 1.5rem; font-weight: bold; color: #c62828; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;}
+        .price-tag { background-color: #ffc107; color: #b71c1c; padding: 2px 8px; border-radius: 5px; font-size: 1.2rem; font-family: monospace; box-shadow: 0 2px 0 #ffa000;}
+        .ratio-display { font-size: 1.3rem; font-weight: bold; color: #333; font-family: monospace; background: white; border-radius: 8px; padding: 2px 10px; display: inline-block; border: 2px solid #ccc; margin-top: 5px;}
+        .ratio-label { font-size: 1rem; color: #555; font-weight: bold;}
+
+        /* --- 量杯測量區 --- */
+        #measuring-station {
+            display: flex; justify-content: center; gap: 20px;
+            background-color: #e8eaf6; border-radius: 12px; padding: 10px;
+            border: 2px solid #b0bec5; flex-shrink: 0;
+        }
+        .measure-group { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .measure-title { font-weight: bold; font-size: 1.1rem; }
+        .measuring-cup {
+            width: 50px; height: 100px;
+            border: 3px solid #78909c; border-top: none; border-radius: 0 0 10px 10px;
+            background-color: rgba(255,255,255,0.8); position: relative;
+            display: flex; flex-direction: column-reverse; overflow: hidden;
+            background-image: repeating-linear-gradient(to top, transparent, transparent 18px, rgba(0,0,0,0.15) 18px, rgba(0,0,0,0.15) 20px);
+        }
+        .liquid-fill { width: 100%; transition: height 0.3s ease-out; display: flex; justify-content: center; align-items: center; font-weight: bold; color: rgba(0,0,0,0.5); text-shadow: 1px 1px 0 rgba(255,255,255,0.4); }
+        .btn-add { background-color: #ff9800; color: white; border: none; padding: 8px 12px; font-size: 1rem; font-weight: bold; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 0 #e65100; transition: 0.1s; margin-top: 5px; }
+        .btn-add:active { transform: translateY(4px); box-shadow: 0 0 0 #e65100; }
+        #btn-mix { background-color: #00bcd4; color: white; border: none; padding: 10px; font-size: 1.2rem; font-weight: bold; border-radius: 10px; cursor: pointer; box-shadow: 0 5px 0 #00838f; flex-shrink: 0; margin: auto 10px; }
+        #btn-mix:active { transform: translateY(5px); box-shadow: 0 0 0 #00838f; }
+
+        /* --- 最終飲料杯區 --- */
+        #final-station {
+            flex: 1; background-color: #fce4ec; border-radius: 12px; padding: 10px;
+            border: 2px solid #f48fb1; display: flex; align-items: center; justify-content: space-around;
+            min-height: 0;
+        }
+        #main-cup-container { position: relative; height: 100%; display: flex; align-items: flex-end; }
+        #main-cup {
+            width: 90px; height: 150px;
+            border: 5px solid #b0bec5; border-top: none; border-radius: 0 0 15px 15px;
+            background-color: rgba(255,255,255,0.6); position: relative; overflow: hidden;
+            display: flex; flex-direction: column-reverse; box-shadow: inset 0 -5px 10px rgba(0,0,0,0.1);
+        }
+        #main-cup::after { content: ''; position: absolute; top: 10px; left: 8px; width: 15px; height: 80%; background: linear-gradient(to right, rgba(255,255,255,0.8), transparent); border-radius: 10px; pointer-events: none; }
+        .main-liquid-chunk { width: 100%; transition: height 0.3s ease-out; border-top: 1px solid rgba(255,255,255,0.3); display: flex; justify-content: center; align-items: center; font-weight: bold; color: rgba(0,0,0,0.4); }
+
+        /* 動作按鈕群 */
+        #final-actions { display: flex; flex-direction: column; gap: 10px; }
+        .btn-action { padding: 15px 10px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 12px; cursor: pointer; transition: 0.1s; display: flex; align-items: center; gap: 5px;}
+        #btn-trash { background-color: #ef5350; color: white; box-shadow: 0 5px 0 #c62828; }
+        #btn-trash:active { transform: translateY(5px); box-shadow: 0 0 0 #c62828; }
+        #btn-serve { background-color: #4caf50; color: white; box-shadow: 0 5px 0 #2e7d32; }
+        #btn-serve:active { transform: translateY(5px); box-shadow: 0 0 0 #2e7d32; }
+
+        /* 提示訊息 */
+        #feedback-msg { font-size: 1.1rem; font-weight: bold; text-align: center; color: #d32f2f; min-height: 25px; flex-shrink: 0;}
+
+        /* --- 慶祝畫面 --- */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(255,255,255,0.95); z-index: 100;
+            display: none; flex-direction: column; justify-content: center; align-items: center; border-radius: 15px;
+        }
+        .celeb-icon { font-size: 5rem; margin-bottom: 10px; animation: bounce 1s infinite; }
+        .celeb-title { font-size: 2.2rem; color: #f57f17; font-weight: bold; text-align: center; margin-bottom: 5px; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="celebration-overlay" class="overlay">
+            <div class="celeb-icon">😍💰</div>
+            <div class="celeb-title">客人超滿意！</div>
+            <h2 style="color: #2e7d32; font-size: 1.8rem; margin: 10px 0;" id="earn-text">+ 60 元</h2>
+            <button onclick="generateOrder()" style="padding: 12px 25px; font-size: 1.3rem; background-color: #4caf50; color: white; border: none; border-radius: 50px; font-weight: bold; cursor: pointer; margin-top: 15px; box-shadow: 0 4px 0 #388e3c;">迎接下一位客人</button>
+        </div>
+
+        <div id="offwork-overlay" class="overlay" style="background-color: rgba(255, 243, 224, 0.98);">
+            <div class="celeb-icon" style="font-size: 6rem;">🎉💼💸</div>
+            <div class="celeb-title" style="color: #d84315; font-size: 3.5rem;">下班啦！！</div>
+            <h2 style="color: #2e7d32; font-size: 1.5rem; text-align: center;">太厲害了！你成功賺滿了 1000 元！<br>今天的工作完美結束！</h2>
+            <button onclick="restartGame()" style="padding: 15px 30px; font-size: 1.5rem; background-color: #ff9800; color: white; border: none; border-radius: 50px; font-weight: bold; cursor: pointer; margin-top: 20px; box-shadow: 0 5px 0 #e65100;">明天繼續打工</button>
+        </div>
+
+        <div id="top-bar">
+            <div class="progress-header">
+                <span>🪄 魔法手搖飲</span>
+                <span id="money-display">賺了: 0 / 1000 元</span>
+            </div>
+            <div class="progress-bg"><div class="progress-fill" id="money-fill"></div></div>
+        </div>
+
+        <div id="order-board">
+            <div id="customer-avatar">👩‍💼</div>
+            <div class="order-details">
+                <div class="drink-name">
+                    <span id="drink-name">珍珠奶茶</span>
+                    <span class="price-tag" id="drink-price">💰 60元</span>
+                </div>
+                <div>
+                    <span class="ratio-label" id="target-a-name">紅茶</span> 
+                    <span class="ratio-display"><span id="target-a-val" style="color: #d32f2f;">2</span> : <span id="target-b-val" style="color: #1976d2;">3</span></span> 
+                    <span class="ratio-label" id="target-b-name">牛奶</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="feedback-msg">看著配方量好飲料，然後⬇️混合倒入杯子！</div>
+
+        <div id="measuring-station">
+            <div class="measure-group">
+                <div class="measure-title" id="title-a" style="color: #795548;">紅茶</div>
+                <div class="measuring-cup" id="cup-a"><div class="liquid-fill" id="fill-a"></div></div>
+                <button class="btn-add" id="btn-add-a" onclick="measure('A')">➕ 1 單位</button>
+            </div>
+
+            <button id="btn-mix" onclick="pourIntoMainCup()">⬇️ 混合倒入杯中</button>
+
+            <div class="measure-group">
+                <div class="measure-title" id="title-b" style="color: #1976d2;">牛奶</div>
+                <div class="measuring-cup" id="cup-b"><div class="liquid-fill" id="fill-b"></div></div>
+                <button class="btn-add" id="btn-add-b" onclick="measure('B')">➕ 1 單位</button>
+            </div>
+        </div>
+
+        <div id="final-station">
+            <div id="main-cup-container">
+                <div id="main-cup"></div>
+            </div>
+            <div id="final-actions">
+                <button class="btn-action" id="btn-serve" onclick="serveDrink()"><span>🔔</span><span>給客人</span></button>
+                <button class="btn-action" id="btn-trash" onclick="trashDrink()"><span>🗑️</span><span>倒掉重來</span></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 10 種黃金菜單配方與價格 ---
+        const menu = [
+            { name: '珍珠奶茶', a_name: '紅茶', b_name: '牛奶', a_color: '#795548', b_color: '#f5f5f5', ratioA: 2, ratioB: 3, price: 60 },
+            { name: '蜂蜜檸檬', a_name: '蜂蜜', b_name: '檸檬汁', a_color: '#ffb300', b_color: '#fff59d', ratioA: 1, ratioB: 4, price: 50 },
+            { name: '抹茶拿鐵', a_name: '抹茶', b_name: '牛奶', a_color: '#689f38', b_color: '#f5f5f5', ratioA: 1, ratioB: 2, price: 70 },
+            { name: '草莓冰茶', a_name: '草莓醬', b_name: '冰水', a_color: '#e53935', b_color: '#e1f5fe', ratioA: 2, ratioB: 3, price: 55 },
+            { name: '芋頭鮮奶', a_name: '芋泥', b_name: '牛奶', a_color: '#ab47bc', b_color: '#f5f5f5', ratioA: 3, ratioB: 2, price: 80 },
+            { name: '百香綠茶', a_name: '百香果', b_name: '綠茶', a_color: '#ffca28', b_color: '#c5e1a5', ratioA: 1, ratioB: 3, price: 45 },
+            { name: '芒果冰沙', a_name: '芒果', b_name: '碎冰', a_color: '#ff9800', b_color: '#e0f7fa', ratioA: 3, ratioB: 1, price: 90 },
+            { name: '黑糖鮮奶', a_name: '黑糖', b_name: '牛奶', a_color: '#3e2723', b_color: '#f5f5f5', ratioA: 1, ratioB: 4, price: 75 },
+            { name: '冬瓜青茶', a_name: '冬瓜茶', b_name: '青茶', a_color: '#8d6e63', b_color: '#dcedc8', ratioA: 2, ratioB: 1, price: 40 },
+            { name: '可可夜想曲', a_name: '可可', b_name: '牛奶', a_color: '#4e342e', b_color: '#f5f5f5', ratioA: 2, ratioB: 3, price: 85 }
+        ];
+
+        // 客人表情庫
+        const customers = ['👩‍💼', '👨‍🎓', '👮‍♂️', '👩‍⚕️', '👷‍♀️', '🧛‍♂️', '🧜‍♀️', '🥷'];
+
+        // --- 遊戲狀態 ---
+        let currentOrder = null;
+        let measureA = 0, measureB = 0;
+        const MEASURE_MAX = 5;
+        let mainA = 0, mainB = 0;
+        const MAIN_MAX = 10;
+        
+        let earnedMoney = 0;
+        const GOAL_MONEY = 1000;
+
+        // --- 音效引擎 (加入收銀機與下班歡呼) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function playSound(type) {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            
+            if (type === 'drop') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(600, audioCtx.currentTime); 
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1); 
+                osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'pour') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(300, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.3); 
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); 
+                osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'trash') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(150, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.3); 
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); 
+                osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, audioCtx.currentTime); 
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); 
+                osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'pay') {
+                // 收銀機 Cha-Ching 聲
+                osc.type = 'sine'; osc.frequency.setValueAtTime(1200, audioCtx.currentTime); 
+                osc.frequency.linearRampToValueAtTime(1800, audioCtx.currentTime + 0.1); 
+                osc.frequency.linearRampToValueAtTime(2400, audioCtx.currentTime + 0.3); 
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5); 
+                osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'offwork') {
+                // 下班大歡呼 (多音符琶音)
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(400, audioCtx.currentTime); 
+                osc.frequency.linearRampToValueAtTime(500, audioCtx.currentTime + 0.2); 
+                osc.frequency.linearRampToValueAtTime(600, audioCtx.currentTime + 0.4); 
+                osc.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + 0.6); 
+                osc.frequency.linearRampToValueAtTime(1200, audioCtx.currentTime + 0.8); 
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 1.2); 
+                osc.start(audioCtx.currentTime); osc.stop(audioCtx.currentTime + 1.2);
+            }
+        }
+
+        // --- 1. 產生新客人與訂單 ---
+        window.generateOrder = function() {
+            document.getElementById('celebration-overlay').style.display = 'none';
+            trashDrink(false); 
+
+            // 隨機選客人與飲料
+            const avatar = customers[Math.floor(Math.random() * customers.length)];
+            currentOrder = menu[Math.floor(Math.random() * menu.length)];
+            
+            document.getElementById('customer-avatar').innerText = avatar;
+            document.getElementById('customer-avatar').style.transform = 'scale(1)';
+
+            // 更新介面
+            document.getElementById('drink-name').innerText = currentOrder.name;
+            document.getElementById('drink-price').innerText = `💰 ${currentOrder.price}元`;
+            document.getElementById('target-a-val').innerText = currentOrder.ratioA;
+            document.getElementById('target-b-val').innerText = currentOrder.ratioB;
+            document.getElementById('target-a-name').innerText = currentOrder.a_name;
+            document.getElementById('target-b-name').innerText = currentOrder.b_name;
+
+            document.getElementById('title-a').innerText = currentOrder.a_name;
+            document.getElementById('title-b').innerText = currentOrder.b_name;
+            document.getElementById('title-a').style.color = currentOrder.a_color;
+            document.getElementById('title-b').style.color = (currentOrder.b_color === '#f5f5f5' || currentOrder.b_color === '#fff59d') ? '#d4a373' : currentOrder.b_color;
+
+            document.getElementById('fill-a').style.backgroundColor = currentOrder.a_color;
+            document.getElementById('fill-b').style.backgroundColor = currentOrder.b_color;
+            
+            if(currentOrder.b_color === '#f5f5f5' || currentOrder.b_color === '#fff59d' || currentOrder.b_color === '#e1f5fe' || currentOrder.b_color === '#dcedc8') {
+                document.getElementById('fill-b').style.color = '#333';
+                document.getElementById('fill-b').style.textShadow = 'none';
+            } else {
+                document.getElementById('fill-b').style.color = 'rgba(0,0,0,0.5)';
+                document.getElementById('fill-b').style.textShadow = '1px 1px 0 rgba(255,255,255,0.4)';
+            }
+
+            document.getElementById('feedback-msg').innerText = "量好數量後，按下⬇️混合倒入飲料杯！";
+            document.getElementById('feedback-msg').style.color = "#795548";
+        }
+
+        // --- 2. 測量與混合 ---
+        window.measure = function(type) {
+            if (type === 'A') {
+                if (measureA < MEASURE_MAX) {
+                    measureA++;
+                    document.getElementById('fill-a').style.height = `${(measureA / MEASURE_MAX) * 100}%`;
+                    document.getElementById('fill-a').innerText = measureA;
+                    playSound('drop');
+                } else { playSound('error'); }
+            } else {
+                if (measureB < MEASURE_MAX) {
+                    measureB++;
+                    document.getElementById('fill-b').style.height = `${(measureB / MEASURE_MAX) * 100}%`;
+                    document.getElementById('fill-b').innerText = measureB;
+                    playSound('drop');
+                } else { playSound('error'); }
+            }
+        }
+
+        window.pourIntoMainCup = function() {
+            if (measureA === 0 && measureB === 0) return;
+            if (mainA + mainB + measureA + measureB > MAIN_MAX) {
+                playSound('error');
+                document.getElementById('feedback-msg').innerText = "大杯子滿了！裝不下了！";
+                return;
+            }
+
+            playSound('pour');
+
+            if (measureA > 0) {
+                const chunkA = document.createElement('div'); chunkA.className = 'main-liquid-chunk';
+                chunkA.style.backgroundColor = currentOrder.a_color; chunkA.style.height = `${(measureA / MAIN_MAX) * 100}%`; chunkA.innerText = measureA;
+                document.getElementById('main-cup').appendChild(chunkA); mainA += measureA;
+            }
+
+            if (measureB > 0) {
+                const chunkB = document.createElement('div'); chunkB.className = 'main-liquid-chunk';
+                chunkB.style.backgroundColor = currentOrder.b_color; chunkB.style.height = `${(measureB / MAIN_MAX) * 100}%`; chunkB.innerText = measureB;
+                if(currentOrder.b_color === '#f5f5f5' || currentOrder.b_color === '#fff59d' || currentOrder.b_color === '#e1f5fe' || currentOrder.b_color === '#dcedc8') {
+                    chunkB.style.color = '#333'; chunkB.style.textShadow = 'none';
+                }
+                document.getElementById('main-cup').appendChild(chunkB); mainB += measureB;
+            }
+
+            measureA = 0; measureB = 0;
+            document.getElementById('fill-a').style.height = '0%'; document.getElementById('fill-a').innerText = '';
+            document.getElementById('fill-b').style.height = '0%'; document.getElementById('fill-b').innerText = '';
+        }
+
+        window.trashDrink = function(playAudio = true) {
+            if(playAudio) playSound('trash');
+            measureA = 0; measureB = 0; mainA = 0; mainB = 0;
+            document.getElementById('fill-a').style.height = '0%'; document.getElementById('fill-a').innerText = '';
+            document.getElementById('fill-b').style.height = '0%'; document.getElementById('fill-b').innerText = '';
+            document.getElementById('main-cup').innerHTML = '';
+            document.getElementById('customer-avatar').innerText = customers[Math.floor(Math.random() * customers.length)]; // 恢復表情
+        }
+
+        // --- 3. 提交判斷與賺錢 ---
+        window.serveDrink = function() {
+            if (mainA === 0 || mainB === 0) {
+                playSound('error');
+                document.getElementById('feedback-msg').innerText = "空杯子或少加料了！點擊 🗑️ 倒掉重做吧！";
+                document.getElementById('customer-avatar').innerText = '🤨'; // 皺眉
+                return;
+            }
+
+            // 判斷等值比例
+            const isRatioCorrect = (currentOrder.ratioA * mainB) === (currentOrder.ratioB * mainA);
+
+            if (isRatioCorrect) {
+                // 調配正確，賺錢！
+                playSound('pay');
+                earnedMoney += currentOrder.price;
+                
+                // 更新客人表情 (愛心或派對)
+                document.getElementById('customer-avatar').innerText = Math.random() > 0.5 ? '😍' : '🥳';
+                document.getElementById('customer-avatar').style.transform = 'scale(1.2)';
+
+                // 更新進度條
+                document.getElementById('money-display').innerText = `賺了: ${earnedMoney} / ${GOAL_MONEY} 元`;
+                const percentage = Math.min(100, (earnedMoney / GOAL_MONEY) * 100);
+                document.getElementById('money-fill').style.width = percentage + '%';
+
+                document.getElementById('earn-text').innerText = `+ ${currentOrder.price} 元`;
+
+                // 檢查是否可以下班
+                if (earnedMoney >= GOAL_MONEY) {
+                    setTimeout(() => {
+                        playSound('offwork');
+                        document.getElementById('offwork-overlay').style.display = 'flex';
+                    }, 800);
+                } else {
+                    document.getElementById('celebration-overlay').style.display = 'flex';
+                }
+
+            } else {
+                // 調錯了
+                playSound('error');
+                document.getElementById('feedback-msg').innerText = "哎呀！比例不對，客人覺得味道怪怪的...請 🗑️ 倒掉重做！";
+                document.getElementById('feedback-msg').style.color = "#c62828";
+                
+                // 更新客人表情 (生氣或想吐)
+                document.getElementById('customer-avatar').innerText = Math.random() > 0.5 ? '😠' : '🤢';
+            }
+        }
+
+        window.restartGame = function() {
+            earnedMoney = 0;
+            document.getElementById('money-display').innerText = `賺了: 0 / 1000 元`;
+            document.getElementById('money-fill').style.width = '0%';
+            document.getElementById('offwork-overlay').style.display = 'none';
+            generateOrder();
+        }
+
+        // 啟動
+        generateOrder();
+
+    </script>
+</body>
+</html>
